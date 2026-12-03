@@ -1,10 +1,4 @@
-"use client";
-
-import {
-  defineController,
-  on,
-  type Controller,
-} from "@mewhhaha/ruwuter/browser";
+import { defineController, on } from "@mewhhaha/ruwuter/browser";
 import { authenticate, register } from "../../helpers/passkey";
 import { swapHtml } from "../../helpers/client-swap";
 
@@ -37,7 +31,7 @@ const alertResponseError = async (response: Response) => {
   window.alert?.(describeAuthError(text));
 };
 
-const authController: Controller<undefined> = defineController(
+const authController: ReturnType<typeof defineController> = defineController(
   ({ root, signal }) => {
     const submit = async (
       form: HTMLFormElement,

@@ -1,5 +1,4 @@
 import { DurableObject } from "cloudflare:workers";
-import type { Env } from "@mewhhaha/ruwuter";
 import { createStore, DurableStore } from "../helpers/store";
 
 export type Finish<T> =
@@ -14,10 +13,10 @@ type ChallengeStore = {
   "#createdAt": string;
 };
 
-export class DurableObjectChallenge extends DurableObject<Env> {
+export class DurableObjectChallenge extends DurableObject<Cloudflare.Env> {
   private readonly store: DurableStore<ChallengeStore>;
 
-  constructor(state: DurableObjectState, env: Env) {
+  constructor(state: DurableObjectState, env: Cloudflare.Env) {
     super(state, env);
     this.store = createStore(state.storage, {
       "#data": () => state.storage.get<unknown>("#data"),

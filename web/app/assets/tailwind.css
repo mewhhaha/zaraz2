@@ -1,10 +1,12 @@
-/** Inter font */
-@import url("https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap");
+@import "@fontsource-variable/inter/standard.css";
+@import "@fontsource-variable/inter/standard-italic.css";
+@import "@fontsource-variable/eb-garamond";
+@import "@fontsource-variable/eb-garamond/wght-italic.css";
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", "sans-serif";
-  --font-serif: "EB Garamond", "serif";
+  --font-sans: "Inter Variable", sans-serif;
+  --font-serif: "EB Garamond Variable", serif;
 }
 
 @custom-variant aria-current-page (&[aria-current="page"]);
@@ -12,7 +14,7 @@
 @custom-variant override (&);
 
 @utility view-name-* {
-  view-transition-name: --value([ *]);
+  view-transition-name: --value([*]);
 }
 
 html,

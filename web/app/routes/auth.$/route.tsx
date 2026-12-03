@@ -1,4 +1,4 @@
-import type { RequestContext } from "@mewhhaha/ruwuter";
+import type { RequestContext } from "../../request-context";
 import register from "./paths/register";
 import challenge from "./paths/challenge";
 import exists from "./paths/exists";
@@ -14,15 +14,11 @@ const paths = {
   "/exists": exists,
 };
 
-export const action = async ({
+export const POST = async ({
   request,
   env,
   executionContext,
 }: RequestContext) => {
-  if (request.method !== "POST") {
-    return new Response("Method not allowed", { status: 405 });
-  }
-
   const pathname = new URL(request.url).pathname
     .slice("/auth".length)
     .replace(/\/$/, "");

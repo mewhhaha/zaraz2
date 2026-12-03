@@ -1,16 +1,9 @@
-import type { Route as t } from "./+types.route";
+import { controller } from "@mewhhaha/ruwuter/browser";
+import { authRefresh } from "../../controllers";
+import type { RequestContext } from "../../request-context";
 import type { JSX } from "@mewhhaha/ruwuter";
 import { requireAuth } from "../auth.$/helpers.ts";
-import authRefreshController from "./auth-refresh.client.ts?url&no-inline";
-import { controllerAttributes } from "../../helpers/controller";
-
-const authRefreshControllerAttributes = controllerAttributes(
-  authRefreshController,
-);
-
-type AuthClientState = { expires: string };
-
-export const loader = async ({ request, env }: t.LoaderArgs) => {
+export const loader = async ({ request, env }: RequestContext) => {
   const user = await requireAuth(request, env.SECRET_KEY, env.OBJECT_USER)
     .then(({ auth }) => auth)
     .catch(() => null);
@@ -48,10 +41,7 @@ export default function Root({
       {user && (
         <div
           hidden
-          {...authRefreshControllerAttributes}
-          data-rw-props={JSON.stringify({
-            expires: user.expires,
-          } satisfies AuthClientState)}
+          {...controller(authRefresh, { expires: user.expires }).root()}
         />
       )}
       {children}

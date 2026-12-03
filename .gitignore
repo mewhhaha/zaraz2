@@ -6,3 +6,5 @@ node_modules
 .wrangler
 dist
 .dev.vars
+web/.router/
+/web/.cloudflare/

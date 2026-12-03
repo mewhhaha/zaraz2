@@ -17,21 +17,20 @@
     "allowJs": true,
     "checkJs": false,
     "noEmit": true,
-    "noUnusedLocals": true,
     "isolatedModules": true,
     "allowSyntheticDefaultImports": true,
     "forceConsistentCasingInFileNames": true,
     "strict": true,
 
     "skipLibCheck": true,
-    "rootDirs": ["./.router/types", "."]
+    "types": ["@cloudflare/workers-types", "node"]
   },
   "exclude": ["test", "dist", "app/assets/**/*"],
   "include": [
     "app",
     "worker",
-    ".router/types",
-    "worker-configuration.d.ts",
+    "cloudflare.config.ts",
+    ".cloudflare/types",
     "types"
   ]
 }

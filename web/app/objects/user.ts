@@ -1,4 +1,3 @@
-import type { Env } from "@mewhhaha/ruwuter";
 import { DurableObject, RpcTarget } from "cloudflare:workers";
 import { createStore, DurableStore } from "../helpers/store";
 import type { TaskEvent } from "../helpers/task-events";
@@ -30,10 +29,10 @@ type UserStore = {
   "#snapshotCursor": number;
 };
 
-export class DurableObjectUser extends DurableObject<Env> {
+export class DurableObjectUser extends DurableObject<Cloudflare.Env> {
   private readonly store: DurableStore<UserStore>;
 
-  constructor(state: DurableObjectState, env: Env) {
+  constructor(state: DurableObjectState, env: Cloudflare.Env) {
     super(state, env);
     this.store = createStore(state.storage, {
       "#account": () => state.storage.get<Account>("#account"),

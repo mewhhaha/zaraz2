@@ -14,7 +14,6 @@ import type {
   CredentialInfo,
   RegistrationJSON,
 } from "@passwordless-id/webauthn/dist/esm/types.js";
-import type { Env } from "@mewhhaha/ruwuter";
 import { createStore, DurableStore } from "../helpers/store";
 import type { VisitedHeaders } from "../helpers/visited";
 
@@ -54,10 +53,10 @@ type PasskeyStore = {
   "#webauthnCredential": WebAuthnCredential;
 };
 
-export class DurableObjectPasskey extends DurableObject<Env> {
+export class DurableObjectPasskey extends DurableObject<Cloudflare.Env> {
   private readonly store: DurableStore<PasskeyStore>;
 
-  constructor(state: DurableObjectState, env: Env) {
+  constructor(state: DurableObjectState, env: Cloudflare.Env) {
     super(state, env);
     this.store = createStore(state.storage, {
       "#metadata": () => state.storage.get<Metadata>("#metadata"),

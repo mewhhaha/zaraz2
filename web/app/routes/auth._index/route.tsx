@@ -1,3 +1,6 @@
+import { maybe } from "@mewhhaha/typeclasses/maybe";
+import { lift } from "@mewhhaha/typeclasses/prelude";
+import { textField } from "../../helpers/form-fields";
 import type { JSX } from "@mewhhaha/ruwuter/jsx-runtime";
 import {
   AuthExpiredError,
@@ -7,49 +10,32 @@ import {
   requireAuth,
   type Auth,
 } from "../auth.$/helpers.ts";
-import type { Route as t } from "./+types.route";
+import { html } from "@mewhhaha/ruwuter";
+import { controller } from "@mewhhaha/ruwuter/browser";
+import { auth as authClient } from "../../controllers";
+import { renderDocument } from "../../document";
+import type { RequestContext } from "../../request-context";
 import { cx } from "../../helpers/style";
 import { ClosedModal, OpenModal } from "./components/Modal";
 import type { Account } from "../../objects/user";
-import authController from "./auth.client.ts?url&no-inline";
-import { controllerAttributes } from "../../helpers/controller";
 
 import bgSrc from "../../assets/happy.jpg?url&no-inline";
 
-const authControllerAttributes = controllerAttributes(authController);
-
-class ParseError extends Error {}
-
-const parseRename = (value: unknown) => {
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    !("id" in value) ||
-    !("name" in value) ||
-    typeof value.id !== "string" ||
-    typeof value.name !== "string"
-  ) {
-    return new ParseError("Invalid input");
-  }
-
-  return { id: value.id, name: value.name };
-};
-
-const parseRegister = (value: unknown) => {
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    !("token" in value) ||
-    typeof value.token !== "string"
-  ) {
-    return new ParseError("Invalid input");
-  }
-
-  return { token: value.token };
-};
+const authController = controller(authClient);
 
 const getLocale = (request: Request) => {
-  return request.headers.get("accept-language")?.split(",")[0] ?? "en-SV";
+  const language = request.headers
+    .get("accept-language")
+    ?.split(/[,;]/, 1)[0]
+    ?.trim();
+  if (language && language !== "*") {
+    try {
+      return Intl.getCanonicalLocales(language)[0] ?? "en-SV";
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+    }
+  }
+  return "en-SV";
 };
 
 const getTimezone = (request: Request) => {
@@ -57,11 +43,7 @@ const getTimezone = (request: Request) => {
 };
 
 const passkeyListResponse = (props: PasskeyListProps) => {
-  const list = <PasskeyList {...props} />;
-  return new Response(list.toReadableStream(), {
-    status: 200,
-    headers: { "Content-Type": "text/html" },
-  });
+  return html(<PasskeyList {...props} />);
 };
 
 const isDocumentRequest = (request: Request) => {
@@ -71,7 +53,7 @@ const isDocumentRequest = (request: Request) => {
   );
 };
 
-export const action = async ({ request, env }: t.ActionArgs) => {
+const changePasskeys = async ({ request, env }: RequestContext) => {
   const locale = getLocale(request);
   const timezone = getTimezone(request);
 
@@ -107,19 +89,26 @@ export const action = async ({ request, env }: t.ActionArgs) => {
     return passkeyListResponse({ passkeys, auth, locale, timezone });
   }
 
-  const formData = Object.fromEntries((await request.formData()).entries());
+  const formData = await request.formData();
 
   if (request.method === "PATCH") {
-    const fd = parseRename(formData);
-    if (fd instanceof ParseError) {
-      return new Response(fd.message, { status: 400 });
-    }
-
-    const { passkeys } = await account.rename(fd.id, fd.name);
-    return passkeyListResponse({ passkeys, auth, locale, timezone });
+    const fields = lift(
+      (id, name) => ({ id, name }),
+      textField(formData, "id"),
+      textField(formData, "name"),
+    );
+    return maybe(
+      Promise.resolve(new Response("Invalid input", { status: 400 })),
+      async ({ id, name }) => {
+        const { passkeys } = await account.rename(id, name);
+        return passkeyListResponse({ passkeys, auth, locale, timezone });
+      },
+      fields,
+    );
   }
 
-  if (request.method === "POST" && formData["intent"] === "signout") {
+  const intent = formData.get("intent");
+  if (request.method === "POST" && intent === "signout") {
     const cookie = createAuthCookie("auth", env.SECRET_KEY);
     return new Response(null, {
       status: 201,
@@ -127,39 +116,46 @@ export const action = async ({ request, env }: t.ActionArgs) => {
     });
   }
 
-  if (request.method === "POST" && formData["intent"] === "register") {
+  if (request.method === "POST" && intent === "register") {
     const { username } = auth;
     const visited = extractVisitorHeaders(request.headers);
 
-    const fd = parseRegister(formData);
-    if (fd instanceof ParseError) {
-      return new Response(fd.message, { status: 400 });
-    }
+    return maybe(
+      Promise.resolve(new Response("Invalid input", { status: 400 })),
+      async (token) => {
+        const { passkeyLink } = await registerPasskeyWithToken({
+          token,
+          username,
+          secret: env.SECRET_KEY,
+          visited,
+          challenges: env.OBJECT_CHALLENGE,
+          passkeys: env.OBJECT_PASSKEY,
+        });
 
-    const { passkeyLink } = await registerPasskeyWithToken({
-      token: fd.token,
-      username,
-      secret: env.SECRET_KEY,
-      visited,
-      challenges: env.OBJECT_CHALLENGE,
-      passkeys: env.OBJECT_PASSKEY,
-    });
-
-    const { passkeys } = await account.link(passkeyLink);
-    return passkeyListResponse({ passkeys, auth, locale, timezone });
+        const { passkeys } = await account.link(passkeyLink);
+        return passkeyListResponse({ passkeys, auth, locale, timezone });
+      },
+      textField(formData, "token"),
+    );
   }
+
+  return Response.json(null);
 };
 
-export const loader = async ({ request, env }: t.LoaderArgs) => {
-  const url = new URL(request.url);
-  const newState = url.searchParams.get("newState");
-  if (newState === "closed") {
-    throw new Response((<ClosedModal id="passkeys-settings" />).toString(), {
-      status: 200,
-      headers: { "Content-Type": "text/html" },
-    });
+export const POST = changePasskeys;
+export const PATCH = changePasskeys;
+export const DELETE = changePasskeys;
+
+export async function GET(context: RequestContext) {
+  if (new URL(context.request.url).searchParams.get("newState") === "closed") {
+    return html(<ClosedModal id="passkeys-settings" />);
   }
 
+  const data = await loadAuth(context);
+  return renderDocument(<Route loaderData={data} />, context.env);
+}
+
+const loadAuth = async ({ request, env }: RequestContext) => {
   const locale = getLocale(request);
   const timezone = getTimezone(request);
   const documentRequest = isDocumentRequest(request);
@@ -195,16 +191,16 @@ export const loader = async ({ request, env }: t.LoaderArgs) => {
 };
 
 // Main component for the authentication route
-export default function Route({
+function Route({
   loaderData: { auth, account, locale, timezone, documentRequest },
 }: {
-  loaderData: Awaited<ReturnType<typeof loader>>;
+  loaderData: Awaited<ReturnType<typeof loadAuth>>;
 }) {
   const placement = documentRequest ? "page" : "anchored";
 
   if (!account) {
     const content = (
-      <div {...authControllerAttributes}>
+      <div {...authController.root()}>
         {auth && (
           <input
             name="credentialId"
@@ -252,7 +248,7 @@ const SignedIn = ({
     <OpenModal
       id="passkeys-settings"
       placement={placement}
-      {...authControllerAttributes}
+      {...authController.root()}
     >
       <div class={`flex items-start justify-between gap-4`}>
         <div>
