@@ -40,6 +40,7 @@
   },
   "dependencies": {
     "@passwordless-id/webauthn": "^2.4.0",
+    "@simplewebauthn/server": "14.1.0",
     "canvas-confetti": "^1.9.4"
   }
 }

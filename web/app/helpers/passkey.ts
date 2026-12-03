@@ -85,23 +85,45 @@ export const register = async (
   try {
     signal.throwIfAborted();
 
-    const response = await fetch(challengeUri, {
-      method: "POST",
-      headers: {
-        "Content-Type": "text/plain",
-      },
-      signal,
-    });
-
-    if (!response.ok) {
-      throw new Error(await response.text());
+    if (
+      typeof globalThis.PublicKeyCredential?.parseCreationOptionsFromJSON ===
+        "function" &&
+      typeof globalThis.PublicKeyCredential.prototype.toJSON === "function"
+    ) {
+      const response = await fetch(challengeUri, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "text/plain" },
+        body: username,
+        signal,
+      });
+      if (!response.ok) throw new Error(await response.text());
+      const { token, options } = (await response.json()) as {
+        token: string;
+        options: Parameters<
+          typeof PublicKeyCredential.parseCreationOptionsFromJSON
+        >[0];
+      };
+      signal.throwIfAborted();
+      const publicKey =
+        PublicKeyCredential.parseCreationOptionsFromJSON(options);
+      const credential = await navigator.credentials.create({
+        publicKey,
+        signal,
+      });
+      if (!(credential instanceof PublicKeyCredential))
+        throw new Error("No passkey was created.");
+      signal.throwIfAborted();
+      return `${token}.${encodeJsonPayload(credential.toJSON())}`;
     }
 
-    signal.throwIfAborted();
-
+    const response = await fetch(challengeUri, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      signal,
+    });
+    if (!response.ok) throw new Error(await response.text());
     const token = await response.text();
     signal.throwIfAborted();
-
     const [challenge] = token.split(".");
 
     const registration = await client.register({

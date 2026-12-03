@@ -1,7 +1,7 @@
 #:schema node_modules/wrangler/config-schema.json
 name = "zaraz2"
 main = "./worker/main.ts"
-compatibility_flags = ["nodejs_als"]
+compatibility_flags = ["nodejs_als", "webcrypto_modern_algorithms"]
 
 compatibility_date = "2025-06-15"
 assets = { binding = "ASSETS" }

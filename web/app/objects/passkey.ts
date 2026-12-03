@@ -1,4 +1,11 @@
 import * as server from "@passwordless-id/webauthn/dist/esm/server.js";
+import {
+  verifyAuthenticationResponse,
+  verifyRegistrationResponse,
+  type AuthenticationResponseJSON,
+  type RegistrationResponseJSON,
+  type WebAuthnCredential,
+} from "@simplewebauthn/server";
 import { DurableObject } from "cloudflare:workers";
 import type {
   AuthenticationInfo,
@@ -17,6 +24,7 @@ type Registration = {
   username: string;
   json: unknown;
   challengeId: string;
+  modern: boolean;
   visited: VisitedHeaders;
 };
 
@@ -43,6 +51,7 @@ type PasskeyStore = {
   "#credential": CredentialInfo;
   "#visitors": Visitor[];
   "#authenticator": AuthenticatorInfo;
+  "#webauthnCredential": WebAuthnCredential;
 };
 
 export class DurableObjectPasskey extends DurableObject<Env> {
@@ -57,35 +66,58 @@ export class DurableObjectPasskey extends DurableObject<Env> {
         (await state.storage.get<Visitor[]>("#visitors")) ?? [],
       "#authenticator": () =>
         state.storage.get<AuthenticatorInfo>("#authenticator"),
+      "#webauthnCredential": () =>
+        state.storage.get<WebAuthnCredential>("#webauthnCredential"),
     });
   }
 
-  async register({ json, visited, username, challengeId }: Registration) {
+  async register({
+    json,
+    visited,
+    username,
+    challengeId,
+    modern,
+  }: Registration) {
     if (await this.store.has("#metadata")) {
       return "passkey_exists" as const;
     }
 
     try {
-      const { authenticator, credential } = await server.verifyRegistration(
-        json as RegistrationJSON,
-        {
-          origin: this.env.ORIGIN,
-          challenge: challengeId,
-        },
-      );
+      let credentialId: string;
+      if (modern) {
+        const verification = await verifyRegistrationResponse({
+          response: json as RegistrationResponseJSON,
+          expectedChallenge: challengeId,
+          expectedOrigin: this.env.ORIGIN,
+          expectedRPID: new URL(this.env.ORIGIN).hostname,
+          requireUserVerification: true,
+        });
+        if (!verification.verified) return "registration_failed" as const;
+        const { credential } = verification.registrationInfo;
+        await this.store.set("#webauthnCredential", credential);
+        credentialId = credential.id;
+      } else {
+        const { authenticator, credential } = await server.verifyRegistration(
+          json as RegistrationJSON,
+          { origin: this.env.ORIGIN, challenge: challengeId },
+        );
+        await Promise.all([
+          this.store.set("#credential", credential),
+          this.store.set("#authenticator", authenticator),
+        ]);
+        credentialId = credential.id;
+      }
       const metadata: Metadata = {
         username,
         passkeyId: this.ctx.id.toString(),
-        credentialId: credential.id,
+        credentialId,
         createdAt: now(),
       };
       const visitors = [makeVisitor(visited)];
 
       await Promise.all([
         this.store.set("#visitors", visitors),
-        this.store.set("#credential", credential),
         this.store.set("#metadata", metadata),
-        this.store.set("#authenticator", authenticator),
       ]);
 
       return { metadata };
@@ -98,23 +130,48 @@ export class DurableObjectPasskey extends DurableObject<Env> {
   async authenticate({ json, challengeId, visited }: TryAuthenticate) {
     try {
       const metadata = await this.store.get("#metadata");
-      const credential = await this.store.get("#credential");
-      const authenticator = await this.store.get("#authenticator");
       const visitors = await this.store.get("#visitors");
-
-      const authenticationInfo = await server.verifyAuthentication(
-        json as AuthenticationJSON,
-        credential,
-        {
-          origin: this.env.ORIGIN,
-          challenge: challengeId,
-          userVerified: true,
-          counter: authenticator.counter,
-        },
-      );
-
-      authenticator.counter = authenticationInfo.counter;
-      await this.store.set("#authenticator", authenticator);
+      const webauthnCredential = await this.store.tryGet("#webauthnCredential");
+      let authenticationInfo: AuthenticationInfo;
+      if (webauthnCredential) {
+        const verification = await verifyAuthenticationResponse({
+          response: json as AuthenticationResponseJSON,
+          credential: webauthnCredential,
+          expectedChallenge: challengeId,
+          expectedOrigin: this.env.ORIGIN,
+          expectedRPID: new URL(this.env.ORIGIN).hostname,
+          requireUserVerification: true,
+        });
+        if (!verification.verified) return "authentication_failed" as const;
+        const { newCounter, userVerified, credentialID } =
+          verification.authenticationInfo;
+        await this.store.set("#webauthnCredential", {
+          ...webauthnCredential,
+          counter: newCounter,
+        });
+        authenticationInfo = {
+          credentialId: credentialID,
+          counter: newCounter,
+          userVerified,
+        };
+      } else {
+        const credential = await this.store.get("#credential");
+        const authenticator = await this.store.get("#authenticator");
+        authenticationInfo = await server.verifyAuthentication(
+          json as AuthenticationJSON,
+          credential,
+          {
+            origin: this.env.ORIGIN,
+            challenge: challengeId,
+            userVerified: true,
+            counter: authenticator.counter,
+          },
+        );
+        await this.store.set("#authenticator", {
+          ...authenticator,
+          counter: authenticationInfo.counter,
+        });
+      }
 
       const visitor = makeVisitor(visited, authenticationInfo);
       const next = [visitor, ...visitors].slice(0, VISITOR_HISTORY_LENGTH);
