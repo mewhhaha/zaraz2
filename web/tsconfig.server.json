@@ -22,13 +22,15 @@
     "forceConsistentCasingInFileNames": true,
     "strict": true,
 
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "types": ["@cloudflare/workers-types", "node"]
   },
   "exclude": ["test", "dist", "app/assets/**/*"],
   "include": [
     "app",
     "worker",
-    "worker-configuration.d.ts",
+    "cloudflare.config.ts",
+    ".cloudflare/types",
     "types"
   ]
 }

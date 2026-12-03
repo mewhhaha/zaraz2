@@ -24,7 +24,18 @@ import bgSrc from "../../assets/happy.jpg?url&no-inline";
 const authController = controller(authClient);
 
 const getLocale = (request: Request) => {
-  return request.headers.get("accept-language")?.split(",")[0] ?? "en-SV";
+  const language = request.headers
+    .get("accept-language")
+    ?.split(/[,;]/, 1)[0]
+    ?.trim();
+  if (language && language !== "*") {
+    try {
+      return Intl.getCanonicalLocales(language)[0] ?? "en-SV";
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+    }
+  }
+  return "en-SV";
 };
 
 const getTimezone = (request: Request) => {

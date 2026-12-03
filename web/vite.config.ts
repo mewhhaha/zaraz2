@@ -39,5 +39,9 @@ export default defineConfig({
       },
     },
   },
-  plugins: [ruwuter({ appFolder: "./app" }), tailwindcss(), cloudflare()],
+  plugins: [
+    ruwuter({ appFolder: "./app" }),
+    tailwindcss(),
+    cloudflare({ types: { includeRuntime: false } }),
+  ],
 });
