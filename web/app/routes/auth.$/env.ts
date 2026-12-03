@@ -7,6 +7,7 @@ export type EnvAuth = {
   PASSKEY: DurableObjectNamespace<DurableObjectPasskey>;
   CHALLENGE: DurableObjectNamespace<DurableObjectChallenge>;
   SECRET: string;
+  ORIGIN: string;
 };
 
 declare global {

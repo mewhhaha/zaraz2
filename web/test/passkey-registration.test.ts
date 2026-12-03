@@ -87,6 +87,57 @@ describe("passkey registration tokens", () => {
     });
   });
 
+  it("uses the server's algorithm order with native WebAuthn registration", async () => {
+    const challengeId = "challenge-id";
+    const signature = btoa(await hmac(secret, challengeId));
+    const registration = { id: "credential-id", type: "public-key" };
+    const options = {
+      challenge: challengeId,
+      rp: { id: "zaraz2.app", name: "Zaraz" },
+      pubKeyCredParams: [
+        { type: "public-key", alg: -48 },
+        { type: "public-key", alg: -7 },
+      ],
+    };
+    class Credential {
+      static parseCreationOptionsFromJSON = vi.fn(() => ({ decoded: true }));
+      toJSON() {
+        return registration;
+      }
+    }
+    const create = vi.fn(async () => new Credential());
+    const fetch = vi.fn(async () =>
+      Response.json({
+        token: `${challengeId}.${signature}`,
+        options,
+      }),
+    );
+    vi.stubGlobal("PublicKeyCredential", Credential);
+    vi.stubGlobal("navigator", { credentials: { create } });
+    vi.stubGlobal("fetch", fetch);
+
+    const token = await register("/auth/challenge", unicodeHandle);
+
+    expect(fetch).toHaveBeenCalledWith(
+      "/auth/challenge",
+      expect.objectContaining({
+        body: unicodeHandle,
+        headers: expect.objectContaining({ Accept: "application/json" }),
+      }),
+    );
+    expect(Credential.parseCreationOptionsFromJSON).toHaveBeenCalledWith(
+      options,
+    );
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ publicKey: { decoded: true } }),
+    );
+    expect(registerCredential).not.toHaveBeenCalled();
+    await expect(parseToken(token, secret)).resolves.toEqual({
+      challengeId,
+      json: registration,
+    });
+  });
+
   it("round-trips an authentication response", async () => {
     const authentication = {
       id: "credential-id",

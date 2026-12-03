@@ -7,7 +7,6 @@ import type { Account, DurableObjectUser } from "../../objects/user";
 import { makePasskeyLink } from "../../objects/passkey-link";
 import type { DurableObjectChallenge } from "../../objects/challenge";
 import type { DurableObjectPasskey } from "../../objects/passkey";
-import type { RegistrationJSON } from "@passwordless-id/webauthn/dist/esm/types.js";
 
 export { extractVisitedHeaders as extractVisitorHeaders } from "../../helpers/visited";
 export type { VisitedHeaders };
@@ -253,7 +252,7 @@ export const registerPasskeyWithToken = async ({
   challenges,
   passkeys,
 }: RegisterPasskeyArgs) => {
-  const { json, challengeId } = await parseToken<RegistrationJSON>(
+  const { json, challengeId } = await parseToken<{ id?: unknown } | null>(
     token,
     secret,
   );
@@ -265,8 +264,16 @@ export const registerPasskeyWithToken = async ({
     throw new Response(challenge, { status: 400 });
   }
 
-  const credentialId = json.id;
-  if (!isCredentialId(credentialId)) {
+  const state = challenge.state;
+  const modern =
+    typeof state === "object" &&
+    state !== null &&
+    "registrationUsername" in state;
+  if (modern && state.registrationUsername !== username) {
+    throw new Response("username_invalid", { status: 400 });
+  }
+  const credentialId = json?.id;
+  if (typeof credentialId !== "string" || !isCredentialId(credentialId)) {
     throw new Response("credential_invalid", { status: 400 });
   }
 
@@ -275,6 +282,7 @@ export const registerPasskeyWithToken = async ({
     username,
     json,
     challengeId,
+    modern,
     visited,
   });
   if (typeof data === "string") {

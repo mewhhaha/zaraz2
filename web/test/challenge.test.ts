@@ -31,10 +31,15 @@ describe("passkey challenge", () => {
     } as unknown as EnvAuth;
 
     let responseSettled = false;
-    const responsePromise = createChallenge({ env }).then((response) => {
-      responseSettled = true;
-      return response;
+    const request = new Request("https://zaraz2.app/auth/challenge", {
+      method: "POST",
     });
+    const responsePromise = createChallenge({ request, env }).then(
+      (response) => {
+        responseSettled = true;
+        return response;
+      },
+    );
 
     await saveStarted.promise;
     await Promise.resolve();

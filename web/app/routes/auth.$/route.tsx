@@ -36,6 +36,7 @@ export const action = async ({
     PASSKEY: env.OBJECT_PASSKEY,
     USER: env.OBJECT_USER,
     SECRET: env.SECRET_KEY,
+    ORIGIN: env.ORIGIN,
     CHALLENGE: env.OBJECT_CHALLENGE,
   } satisfies EnvAuth;
 
