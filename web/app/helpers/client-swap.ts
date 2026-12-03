@@ -1,5 +1,3 @@
-"use client";
-
 import { swap, type SwapOptions } from "@mewhhaha/ruwuter/browser";
 
 type TrustedTypes = {

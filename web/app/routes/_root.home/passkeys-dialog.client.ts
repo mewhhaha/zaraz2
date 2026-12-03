@@ -1,10 +1,4 @@
-"use client";
-
-import {
-  defineController,
-  on,
-  type Controller,
-} from "@mewhhaha/ruwuter/browser";
+import { defineController, on } from "@mewhhaha/ruwuter/browser";
 import { swapHtml } from "../../helpers/client-swap";
 
 export type PasskeysDialogController = {
@@ -13,9 +7,8 @@ export type PasskeysDialogController = {
   };
 };
 
-const passkeysDialogController: Controller<
-  undefined,
-  PasskeysDialogController["refs"]
+const passkeysDialogController: ReturnType<
+  typeof defineController<PasskeysDialogController>
 > = defineController<PasskeysDialogController>(({ root, refs, signal }) => {
   if (!(root instanceof HTMLDialogElement)) {
     throw new TypeError("Passkeys dialog controller requires a dialog root.");

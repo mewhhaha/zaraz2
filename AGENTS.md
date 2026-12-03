@@ -8,24 +8,24 @@
 ## Build, Test, and Development Commands
 Run these from the repo root.
 - `pnpm install` installs workspace dependencies.
-- `pnpm --filter web dev` runs the Worker locally with live reload (Wrangler).
-- `pnpm --filter web build` bundles the Worker via `rolldown.config.ts`.
-- `pnpm --filter web typecheck` runs TypeScript without emitting files.
-- `pnpm --filter web lint` runs ESLint (Tailwind + URL checks included).
-- `pnpm --filter web format` formats with Prettier.
-- `pnpm --filter web test` runs Vitest.
+- `pnpm --filter worker dev` runs the Worker locally with live reload (Wrangler).
+- `pnpm --filter worker build` bundles the Worker via `vite.config.ts`.
+- `pnpm --filter worker typecheck` runs TypeScript without emitting files.
+- `pnpm --filter worker lint` runs ESLint (Tailwind + URL checks included).
+- `pnpm --filter worker format` formats with Prettier.
+- `pnpm --filter worker test` runs Vitest.
 - `pnpm --filter @mewhhaha/eslint-plugin-url-exists build` builds the ESLint plugin.
 - `pnpm --filter @mewhhaha/eslint-plugin-url-exists lint` runs oxlint for the plugin.
-- `pnpm --filter web deploy` deploys with Wrangler.
+- `pnpm --filter worker deploy` deploys with Wrangler.
 
 ## Coding Style & Naming Conventions
 - TypeScript ESM throughout; keep module files as `.ts`/`.tsx` and use `.mts` where the package already does.
-- Formatting is Prettier‑driven; use the default 2‑space indentation and avoid manual alignment. Run `pnpm --filter web format` before pushing.
+- Formatting is Prettier‑driven; use the default 2‑space indentation and avoid manual alignment. Run `pnpm --filter worker format` before pushing.
 - Follow ESLint configs at `web/eslint.config.mjs` and `packages/eslint-plugin-url-exists/eslint.config.mjs`.
 - Route modules follow existing naming under `web/app/routes` (e.g. `_index.tsx`, dot/underscore segments). Keep new route names consistent with adjacent files.
 
 ## Testing Guidelines
-- Vitest is wired for `web/`. Add tests as `*.test.ts` or `*.spec.ts` and run `pnpm --filter web test`.
+- Vitest is wired for `web/`. Add tests as `*.test.ts` or `*.spec.ts` and run `pnpm --filter worker test`.
 - No repo‑wide coverage thresholds are configured; add focused tests for new logic where practical.
 
 ## Commit & Pull Request Guidelines

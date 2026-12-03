@@ -1,3 +1,7 @@
+import { Just, Nothing, maybe } from "@mewhhaha/typeclasses/maybe";
+import { lift } from "@mewhhaha/typeclasses/prelude";
+import { nonEmptyTextField } from "./form-fields";
+
 type TaskEventBase = {
   id: string;
   clientId: string;
@@ -14,54 +18,59 @@ export type TaskEvent = TaskEventBase &
   );
 
 export const parseTaskEvent = (formData: FormData): TaskEvent | undefined => {
-  const field = (name: string) => formData.get(name)?.toString();
-  const numberField = (name: string) => {
-    const raw = field(name);
-    return raw ? Number(raw) : Number.NaN;
-  };
+  const field = (name: string) => nonEmptyTextField(formData, name);
+  const numberField = (name: string) =>
+    field(name)
+      .map(Number)
+      .bind((value) =>
+        Number.isFinite(value) ? Just(value) : Nothing<number>(),
+      );
 
-  const id = field("event_id");
-  const type = field("event_type");
-  const clientId = field("event_client_id");
-  const seq = numberField("event_seq");
-  const ts = numberField("event_ts");
+  const base = lift(
+    (id, clientId, seq, ts): TaskEventBase => ({ id, clientId, seq, ts }),
+    field("event_id"),
+    field("event_client_id"),
+    numberField("event_seq"),
+    numberField("event_ts"),
+  );
 
-  if (
-    !id ||
-    !type ||
-    !clientId ||
-    !Number.isFinite(seq) ||
-    !Number.isFinite(ts)
-  ) {
-    return;
-  }
+  const event = base.bind((base) => {
+    switch (formData.get("event_type")) {
+      case "task.add":
+        return lift(
+          (taskId, text): TaskEvent => ({
+            ...base,
+            type: "task.add",
+            taskId,
+            text,
+          }),
+          field("event_task_id"),
+          field("event_text"),
+        );
+      case "task.done":
+        return Just<TaskEvent>({
+          ...base,
+          type: "task.done",
+          ...maybe(
+            {},
+            (taskId): { taskId?: string } => ({ taskId }),
+            field("event_task_id"),
+          ),
+        });
+      case "task.cycle":
+        return Just<TaskEvent>({ ...base, type: "task.cycle" });
+      case "task.completed.set":
+        return numberField("event_count").map((count): TaskEvent => ({
+          ...base,
+          type: "task.completed.set",
+          count,
+        }));
+      default:
+        return Nothing<TaskEvent>();
+    }
+  });
 
-  const base = { id, clientId, seq, ts };
-
-  switch (type) {
-    case "task.add": {
-      const taskId = field("event_task_id");
-      const text = field("event_text");
-      if (!taskId || !text) {
-        return;
-      }
-      return { ...base, type, taskId, text };
-    }
-    case "task.done": {
-      const taskId = field("event_task_id");
-      return { ...base, type, ...(taskId ? { taskId } : {}) };
-    }
-    case "task.cycle": {
-      return { ...base, type };
-    }
-    case "task.completed.set": {
-      const count = numberField("event_count");
-      if (!Number.isFinite(count)) {
-        return;
-      }
-      return { ...base, type, count };
-    }
-  }
+  return maybe(undefined, (value): TaskEvent | undefined => value, event);
 };
 
 export const createFallbackTaskEvent = (

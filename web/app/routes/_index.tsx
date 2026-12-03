@@ -1,5 +1,5 @@
-import type { Route as t } from "./+types._index";
+import type { RequestContext } from "../request-context";
 
-export const loader = ({ request }: t.LoaderArgs) => {
-  throw Response.redirect(new URL("/home", request.url).href, 301);
-};
+export function GET({ request }: RequestContext) {
+  return Response.redirect(new URL("/home", request.url).href, 301);
+}

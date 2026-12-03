@@ -18,6 +18,7 @@ const tailwindcss = {
 };
 
 export default defineConfig(
+  { ignores: ["app/controllers.ts", "app/routes.ts"] },
   ts.configs.recommended,
   tailwindcss,
   oxlint.configs["flat/recommended"],

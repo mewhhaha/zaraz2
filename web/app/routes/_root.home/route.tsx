@@ -1,5 +1,9 @@
 import type { JSX } from "@mewhhaha/ruwuter/jsx-runtime";
-import type { Route as t } from "./+types.route";
+import { controller } from "@mewhhaha/ruwuter/browser";
+import { home, passkeysDialog } from "../../controllers";
+import { renderDocument } from "../../document";
+import type { RequestContext } from "../../request-context";
+import Root, { loader as loadRoot } from "../_root/route";
 import { cx } from "../../helpers/style";
 import { requireAuth } from "../auth.$/helpers.ts";
 import {
@@ -8,16 +12,10 @@ import {
 } from "../../helpers/task-events";
 
 import bgSrc from "../../assets/happy.jpg?url&no-inline";
-import homeControllerHref from "./home.client.ts?url&no-inline";
-import passkeysDialogControllerHref from "./passkeys-dialog.client.ts?url&no-inline";
-import { controllerAttributes } from "../../helpers/controller";
+const homeController = controller(home);
+const passkeysDialogController = controller(passkeysDialog);
 
-const homeControllerAttributes = controllerAttributes(homeControllerHref);
-const passkeysDialogControllerAttributes = controllerAttributes(
-  passkeysDialogControllerHref,
-);
-
-export const action = async ({ request, env }: t.ActionArgs) => {
+export const POST = async ({ request, env }: RequestContext) => {
   const authorized = await requireAuth(
     request,
     env.SECRET_KEY,
@@ -56,7 +54,7 @@ export const action = async ({ request, env }: t.ActionArgs) => {
   return Response.redirect(url.href, 303);
 };
 
-export const loader = async ({ request, env }: t.LoaderArgs) => {
+const loadHome = async ({ request, env }: RequestContext) => {
   try {
     const { auth } = await requireAuth(
       request,
@@ -85,10 +83,23 @@ export const loader = async ({ request, env }: t.LoaderArgs) => {
   }
 };
 
-export default function Home({
+export async function GET(context: RequestContext) {
+  const [root, home] = await Promise.all([
+    loadRoot(context),
+    loadHome(context),
+  ]);
+  return renderDocument(
+    <Root loaderData={root}>
+      <Home loaderData={home} />
+    </Root>,
+    context.env,
+  );
+}
+
+function Home({
   loaderData,
 }: {
-  loaderData: Awaited<ReturnType<typeof loader>>;
+  loaderData: Awaited<ReturnType<typeof loadHome>>;
 }) {
   if (!loaderData.authenticated) {
     return (
@@ -238,8 +249,8 @@ export default function Home({
         </main>
         <header class={`relative z-10 flex w-full justify-end`}>
           <form
-            {...homeControllerAttributes}
-            data-rw-ref="form"
+            {...homeController.root()}
+            ref={homeController.refs.form}
             method="POST"
             id="menu-form"
             action="/home"
@@ -249,7 +260,11 @@ export default function Home({
             `}
           >
             <input type="hidden" name="another" />
-            <MenuButton data-rw-ref="addTask" name="intent" value="another">
+            <MenuButton
+              ref={homeController.refs.addTask}
+              name="intent"
+              value="another"
+            >
               Add task
             </MenuButton>
             <MenuButton
@@ -302,7 +317,7 @@ const Account = () => {
       <dialog
         id="passkeys-menu"
         popover="auto"
-        {...passkeysDialogControllerAttributes}
+        {...passkeysDialogController.root()}
         class={`
           fixed overflow-visible bg-transparent
           [position-anchor:--passkeys]
@@ -319,7 +334,11 @@ const Account = () => {
           commandfor="passkeys-menu"
           command="close"
         />
-        <div data-rw-ref="settings" class={`absolute`} id="passkeys-settings" />
+        <div
+          ref={passkeysDialogController.refs.settings}
+          class={`absolute`}
+          id="passkeys-settings"
+        />
       </dialog>
     </div>
   );

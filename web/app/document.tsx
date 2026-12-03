@@ -1,5 +1,4 @@
-import type { Route as t } from "./+types.document";
-import type { headers as RuwuterHeaders, JSX } from "@mewhhaha/ruwuter";
+import { html, type JSX } from "@mewhhaha/ruwuter";
 import clientUrl from "@mewhhaha/ruwuter/client.js?url&no-inline";
 import iconUrl from "./assets/favicon.ico?url&no-inline";
 import cmdUrl from "./assets/cmd.js?url&no-inline";
@@ -9,14 +8,7 @@ const stylesUrl = import.meta.env.DEV
   ? "/app/assets/tailwind.css?direct"
   : "/assets/styles.css";
 
-export const loader = ({ env }: t.LoaderArgs) => {
-  return { nonce: env.nonce };
-};
-
-type DocumentLoaderData = Awaited<ReturnType<typeof loader>>;
-
-export const headers: RuwuterHeaders = ({ loaderData }) => {
-  const { nonce } = loaderData as DocumentLoaderData;
+const documentHeaders = (nonce: string | undefined) => {
   const headers = new Headers();
   headers.set("Strict-Transport-Security", "max-age=31536000");
 
@@ -39,12 +31,22 @@ require-trusted-types-for 'script';
   return headers;
 };
 
-export default function Document({
+export function renderDocument(children: JSX.Element, env: Cloudflare.Env) {
+  const nonce = env.DEMO
+    ? undefined
+    : btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+  return html(<Document nonce={nonce}>{children}</Document>, {
+    headers: documentHeaders(nonce),
+    ...(nonce === undefined ? {} : { nonce }),
+  });
+}
+
+function Document({
   children,
-  loaderData: { nonce },
+  nonce,
 }: {
-  children?: JSX.Element;
-  loaderData: DocumentLoaderData;
+  children: JSX.Element;
+  nonce: string | undefined;
 }) {
   return (
     <html lang="en">

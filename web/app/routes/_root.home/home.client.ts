@@ -1,12 +1,9 @@
-"use client";
-
-import {
-  defineController,
-  on,
-  type Controller,
-} from "@mewhhaha/ruwuter/browser";
+import { defineController, on } from "@mewhhaha/ruwuter/browser";
 import { parseHtml, swapHtml } from "../../helpers/client-swap";
 import type { TaskEvent } from "../../helpers/task-events";
+
+let confettiEffect:
+  ReturnType<typeof import("canvas-confetti").create> | undefined;
 
 export type HomeController = {
   refs: {
@@ -15,7 +12,7 @@ export type HomeController = {
   };
 };
 
-const homeController: Controller<undefined, HomeController["refs"]> =
+const homeController: ReturnType<typeof defineController<HomeController>> =
   defineController<HomeController>(({ refs, signal }) => {
     on(refs.form).submit(
       async (submitEvent) => {
@@ -95,10 +92,13 @@ const homeController: Controller<undefined, HomeController["refs"]> =
             signal,
           });
           if (!response.ok) {
-            throw new Error(`Task update failed with status ${response.status}.`);
+            throw new Error(
+              `Task update failed with status ${response.status}.`,
+            );
           }
 
-          const queuedOffline = response.headers.get("X-Offline-Queued") === "1";
+          const queuedOffline =
+            response.headers.get("X-Offline-Queued") === "1";
           const contentType = response.headers.get("Content-Type") ?? "";
           if (queuedOffline && !contentType.includes("text/html")) {
             // The service worker accepted the action into its outbox but has
@@ -139,9 +139,15 @@ const homeController: Controller<undefined, HomeController["refs"]> =
             await performSwap();
           }
           if (intent === "done") {
-            const { default: confetti } = await import("canvas-confetti");
-            confetti.reset();
-            confetti({
+            confettiEffect ??= (await import("canvas-confetti")).default.create(
+              undefined,
+              {
+                resize: true,
+                useWorker: false,
+              },
+            );
+            confettiEffect.reset();
+            confettiEffect({
               particleCount: 100,
               spread: 180,
               origin: { y: -0.1 },
